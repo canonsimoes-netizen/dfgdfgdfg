@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Eventos & Tarefas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#27231d;--panel:#2b2721;--panel2:#312d26;--line:#454038;
+  --text:#f0eadb;--muted:#b7b09e;--blue:#6b9ed6;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+button,input,textarea,select{font:inherit;color:inherit}
+
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+.topbar{flex:0 0 auto;padding:12px 16px 8px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);background:var(--panel)}
+.topbar-row1{display:flex;align-items:center;justify-content:space-between}
+.title{font-size:20px;font-weight:800;letter-spacing:-0.03em}
+.btn-new{background:var(--blue);border:none;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.nav-row{display:flex;align-items:center;gap:6px}
+.btn-nav{background:var(--panel2);border:1px solid #514b40;color:var(--text);border-radius:8px;padding:6px 12px;font-size:18px;cursor:pointer;line-height:1;min-width:36px;text-align:center}
+.btn-today{background:var(--panel2);border:1px solid #514b40;color:var(--text);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+.range-text{flex:1;text-align:center;font-size:11px;color:var(--muted);background:var(--panel2);border:1px solid #514b40;border-radius:8px;padding:6px 4px;min-width:0}
+
+/* DAY STRIP — 3 letras + número grande */
+.day-strip{flex:0 0 auto;display:grid;grid-template-columns:40px repeat(7,1fr);border-bottom:1px solid var(--line);background:var(--panel)}
+.day-strip .corner{border-right:1px solid var(--line)}
+.day-head{padding:5px 2px;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:1px}
+.day-head .dow{font-size:8px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.day-head .dom{font-size:14px;font-weight:800;color:var(--text);line-height:1}
+.day-head.today .dom{color:var(--blue)}
+
+/* SCROLL */
+.scroll-area{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.scroll-area::-webkit-scrollbar{display:none}
+
+/* GRID — hora mais larga, linhas mais altas */
+.grid-wrap{position:relative}
+.time-grid{display:grid;grid-template-columns:40px repeat(7,1fr);grid-template-rows:repeat(11,52px)}
+.time-cell{display:flex;align-items:flex-start;justify-content:flex-end;padding:3px 4px;font-size:9px;color:var(--muted);border-right:1px solid var(--line);border-bottom:1px solid rgba(255,255,255,.05);background:var(--panel)}
+.grid-cell{border-right:1px solid var(--line);border-bottom:1px solid rgba(255,255,255,.05)}
+
+/* EVENTS */
+.events-layer{position:absolute;top:0;left:40px;right:0;pointer-events:none}
+.event{
+  position:absolute;border-radius:6px;
+  padding:3px 5px;color:#111;
+  pointer-events:auto;cursor:pointer;
+  overflow:hidden;-webkit-user-select:none;user-select:none;
+  transition:opacity .1s;
+}
+/* text inside events — bigger and readable */
+.event b{display:block;font-size:11px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event span{font-size:10px;font-weight:500;opacity:.8;display:block;margin-top:1px}
+.event.dragging{opacity:.35}
+
+/* BOTTOM SHEET */
+.sheet-back{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.sheet-back.open{display:flex}
+.sheet{width:100%;max-width:480px;background:var(--panel);border-radius:20px 20px 0 0;border:1px solid var(--line);border-bottom:none;padding:0 0 calc(24px + env(safe-area-inset-bottom,0px));max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet::-webkit-scrollbar{display:none}
+.sheet-handle{width:36px;height:4px;border-radius:2px;background:var(--line);margin:10px auto 14px}
+.sheet-title{font-size:16px;font-weight:700;padding:0 16px 12px;border-bottom:1px solid var(--line)}
+.sheet-body{padding:14px 16px 0}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+input[type=text],input[type=date],input[type=time],textarea{border:1px solid var(--line);background:#1f1b17;color:var(--text);border-radius:10px;padding:11px 12px;font-size:15px;width:100%;-webkit-appearance:none;appearance:none;outline:none}
+input:focus,textarea:focus{border-color:var(--blue)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet-actions{display:flex;align-items:center;padding:14px 16px 0;gap:8px}
+.btn-delete{background:rgba(239,99,99,.12);border:1px solid rgba(239,99,99,.3);color:#ef6363;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn-cancel{background:var(--panel2);border:1px solid #514b40;color:var(--text);border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;cursor:pointer;flex:1}
+.btn-save{background:var(--blue);border:none;color:#fff;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;cursor:pointer;flex:1}
+.color-row{display:flex;gap:8px;padding-top:4px}
+.color-swatch{width:34px;height:34px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:border-color .15s;flex-shrink:0}
+.color-swatch.active{border-color:#fff}
+
+.drag-ghost{position:fixed;z-index:100;border-radius:7px;padding:4px 8px;color:#111;font-size:11px;font-weight:700;pointer-events:none;opacity:.9;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 16px rgba(0,0,0,.4);display:none}
+.loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:200;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="loading" id="loading">A carregar...</div>
+
+<div class="app" id="appRoot" style="display:none">
+  <div class="topbar">
+    <div class="topbar-row1">
+      <div class="title">Eventos &amp; Tarefas</div>
+      <button class="btn-new" id="newBtn">+ Novo</button>
+    </div>
+    <div class="nav-row">
+      <button class="btn-nav" id="prevBtn">&#8249;</button>
+      <button class="btn-today" id="todayBtn">Hoje</button>
+      <div class="range-text" id="rangeText"></div>
+      <button class="btn-nav" id="nextBtn">&#8250;</button>
+    </div>
+  </div>
+  <div class="day-strip" id="dayStrip"><div class="corner"></div></div>
+  <div class="scroll-area" id="scrollArea">
+    <div class="grid-wrap" id="gridWrap">
+      <div class="time-grid" id="timeGrid"></div>
+      <div class="events-layer" id="eventsLayer"></div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="sheetBack">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheetTitle">Novo evento</div>
+    <div class="sheet-body">
+      <input type="hidden" id="idField">
+      <div class="field">
+        <label for="titleField">Título</label>
+        <input type="text" id="titleField" placeholder="Nome do evento">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="dateField">Data</label>
+          <input type="date" id="dateField">
+        </div>
+        <div class="field">
+          <label>Cor</label>
+          <div class="color-row">
+            <div class="color-swatch" data-color="#59d08e" style="background:#59d08e"></div>
+            <div class="color-swatch" data-color="#9ebad8" style="background:#9ebad8"></div>
+            <div class="color-swatch" data-color="#ef99b5" style="background:#ef99b5"></div>
+            <div class="color-swatch" data-color="#e2b3e8" style="background:#e2b3e8"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="startField">Início</label><input type="time" id="startField"></div>
+        <div class="field"><label for="endField">Fim</label><input type="time" id="endField"></div>
+      </div>
+      <div class="field">
+        <label for="notesField">Notas</label>
+        <textarea id="notesField" rows="3" placeholder="Notas opcionais..."></textarea>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-delete" id="deleteBtn" style="display:none">Apagar</button>
+      <button class="btn-cancel" id="cancelBtn">Cancelar</button>
+      <button class="btn-save" id="saveBtn">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="drag-ghost" id="dragGhost"></div>
+
+<script>
+/* ── Timezone-safe date helpers (strings only) ── */
+function ymd(y, m, d) {
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function parseISO(s) {
+  const [y,m,d] = s.split('-').map(Number);
+  return {y, m, d};
+}
+function localDate(iso) {
+  const {y,m,d} = parseISO(iso);
+  return new Date(y, m-1, d);
+}
+function toISO(date) {
+  return ymd(date.getFullYear(), date.getMonth()+1, date.getDate());
+}
+function todayISO() {
+  return toISO(new Date());
+}
+function addDays(iso, n) {
+  const d = localDate(iso);
+  d.setDate(d.getDate() + n);
+  return toISO(d);
+}
+// Returns the Monday that starts the week containing iso
+function weekSundayOf(iso) {
+  const d = localDate(iso);
+  const day = d.getDay(); // 0=Dom, 1=Seg...6=Sáb
+  const diff = (day === 0) ? -6 : 1 - day; // se domingo recua 6, senão vai para segunda
+  d.setDate(d.getDate() + diff);
+  return toISO(d);
+}
+function weekDates(sundayISO) {
+  return Array.from({length:7}, (_,i) => addDays(sundayISO, i));
+}
+
+/* ── IndexedDB ── */
+const DB_NAME = 'CalendarDB', DB_VER = 3, STORE = 'events';
+let db;
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (d.objectStoreNames.contains(STORE)) d.deleteObjectStore(STORE);
+      d.createObjectStore(STORE, {keyPath:'id'}).createIndex('date','date',{unique:false});
+    };
+    req.onsuccess = e => { db = e.target.result; res(); };
+    req.onerror = () => rej(req.error);
+  });
+}
+const tx = mode => db.transaction(STORE, mode).objectStore(STORE);
+const dbGetAll = () => new Promise((res,rej) => { const r=tx('readonly').getAll(); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+const dbPut = ev => new Promise((res,rej) => { const r=tx('readwrite').put(ev); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
+const dbDel = id => new Promise((res,rej) => { const r=tx('readwrite').delete(String(id)); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
+
+/* ── Seed with dates relative to TODAY so demo data is always visible ── */
+async function seedIfEmpty() {
+  const all = await dbGetAll();
+  if (all.length > 0) return;
+  // seed around this week
+  const sun = weekSundayOf(todayISO()); // this Sunday
+  const seeds = [
+    {id:'seed1', date:addDays(sun,2), s:8,  e:9,  t:'Yoga Session',              c:'#59d08e', n:''},
+    {id:'seed2', date:addDays(sun,4), s:8,  e:9,  t:'Meditation Practice',        c:'#59d08e', n:''},
+    {id:'seed3', date:addDays(sun,1), s:10, e:12, t:'Finish project report',      c:'#9ebad8', n:''},
+    {id:'seed4', date:addDays(sun,2), s:11, e:13, t:'Prepare slides for client',  c:'#9ebad8', n:''},
+    {id:'seed5', date:addDays(sun,3), s:10, e:11, t:'Team Meeting',               c:'#ef99b5', n:''},
+    {id:'seed6', date:addDays(sun,4), s:14, e:15, t:'Client Meeting',             c:'#ef99b5', n:''},
+    {id:'seed7', date:addDays(sun,5), s:16, e:17, t:'Weekly Report',              c:'#ef99b5', n:''},
+    {id:'seed8', date:addDays(sun,6), s:10, e:11, t:'Review quarterly budget',    c:'#e2b3e8', n:''},
+  ];
+  for (const ev of seeds) await dbPut(ev);
+}
+
+/* ── State ── */
+const DAYS_PT  = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const MONTHS_PT= ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const TIMES    = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
+const HOURS=11, ROW_H=52, COL_OFFSET=40;
+
+// ← always start on today's week
+let currentSunday = weekSundayOf(todayISO());
+let weekEventsCache = [];
+let selectedColor = '#9ebad8';
+
+/* ── Render ── */
+function formatRange(dates) {
+  const s=parseISO(dates[0]), e=parseISO(dates[6]);
+  if (s.m===e.m && s.y===e.y) return `${s.d}–${e.d} ${MONTHS_PT[s.m-1]} ${s.y}`;
+  return `${s.d} ${MONTHS_PT[s.m-1]} – ${e.d} ${MONTHS_PT[e.m-1]} ${e.y}`;
+}
+
+function renderDayStrip() {
+  const dates = weekDates(currentSunday);
+  document.getElementById('rangeText').textContent = formatRange(dates);
+  const strip = document.getElementById('dayStrip');
+  strip.innerHTML = '<div class="corner"></div>';
+  const today = todayISO();
+  dates.forEach((iso, pos) => {
+    const {d} = parseISO(iso);
+    const el = document.createElement('div');
+    el.className = 'day-head' + (iso===today ? ' today' : '');
+    el.innerHTML = `<span class="dow">${DAYS_PT[pos]}</span><span class="dom">${d}</span>`;
+    strip.appendChild(el);
+  });
+}
+
+function renderGrid() {
+  const grid = document.getElementById('timeGrid');
+  grid.innerHTML = '';
+  const dates = weekDates(currentSunday);
+  for (let r=0; r<HOURS; r++) {
+    const tc = document.createElement('div');
+    tc.className='time-cell'; tc.textContent=TIMES[r];
+    grid.appendChild(tc);
+    for (let c=0; c<7; c++) {
+      const cell = document.createElement('div');
+      cell.className='grid-cell';
+      cell.dataset.date = dates[c];
+      cell.dataset.hour = 8+r;
+      cell.addEventListener('dblclick', () => openSheet(null, dates[c], 8+r));
+      grid.appendChild(cell);
+    }
+  }
+  document.getElementById('gridWrap').style.height = (HOURS*ROW_H)+'px';
+}
+
+function getColWidth() {
+  return (document.getElementById('scrollArea').clientWidth - COL_OFFSET) / 7;
+}
+
+function renderEvents() {
+  const layer = document.getElementById('eventsLayer');
+  layer.innerHTML = '';
+  const col = getColWidth();
+  const dates = weekDates(currentSunday);
+
+  weekEventsCache.forEach(ev => {
+    const ci = dates.indexOf(ev.date);
+    if (ci === -1) return;
+
+    const heightPx = Math.max((ev.e - ev.s) * ROW_H - 4, 32);
+    const el = document.createElement('div');
+    el.className = 'event';
+    el.dataset.id = ev.id;
+    el.style.cssText = `left:${ci*col+2}px;top:${(ev.s-8)*ROW_H+2}px;width:${col-4}px;height:${heightPx}px;background:${ev.c}`;
+
+    // only show time if tall enough
+    if (heightPx >= 44) {
+      el.innerHTML = `<b>${ev.t}</b><span>${String(ev.s).padStart(2,'0')}:00–${String(ev.e).padStart(2,'0')}:00</span>`;
+    } else {
+      el.innerHTML = `<b>${ev.t}</b>`;
+    }
+
+    el.addEventListener('click', () => { if (!touchState.wasDrag) openSheet(ev); });
+    el.addEventListener('touchstart', e => {
+      touchState.id=ev.id; touchState.wasDrag=false;
+      touchState.startX=e.touches[0].clientX; touchState.startY=e.touches[0].clientY;
+      touchState.el=el;
+      const g=document.getElementById('dragGhost');
+      g.textContent=ev.t; g.style.background=ev.c;
+    }, {passive:true});
+
+    layer.appendChild(el);
+  });
+}
+
+/* ── Touch drag ── */
+const touchState = {id:null,wasDrag:false,startX:0,startY:0,el:null};
+
+document.addEventListener('touchmove', e => {
+  if (!touchState.id) return;
+  const dx=Math.abs(e.touches[0].clientX-touchState.startX);
+  const dy=Math.abs(e.touches[0].clientY-touchState.startY);
+  if (dx>10||dy>10) {
+    touchState.wasDrag=true;
+    if(touchState.el) touchState.el.classList.add('dragging');
+    const g=document.getElementById('dragGhost');
+    g.style.display='block';
+    g.style.left=(e.touches[0].clientX-65)+'px';
+    g.style.top=(e.touches[0].clientY-24)+'px';
+    const sa=document.getElementById('scrollArea');
+    const rect=sa.getBoundingClientRect();
+    const ty=e.touches[0].clientY;
+    if(ty>rect.bottom-70) sa.scrollTop+=8;
+    if(ty<rect.top+70)    sa.scrollTop-=8;
+  }
+}, {passive:true});
+
+document.addEventListener('touchend', async e => {
+  if (!touchState.id) return;
+  document.getElementById('dragGhost').style.display='none';
+  if(touchState.el) touchState.el.classList.remove('dragging');
+  if (touchState.wasDrag) {
+    const t=e.changedTouches[0];
+    const cell=document.elementFromPoint(t.clientX,t.clientY)?.closest?.('.grid-cell');
+    if (cell) {
+      const ev=weekEventsCache.find(x=>x.id===touchState.id);
+      if (ev) {
+        ev.date=cell.dataset.date; ev.s=Number(cell.dataset.hour); ev.e=Math.min(18,ev.s+1);
+        await dbPut(ev); await loadWeekEvents(); renderEvents();
+      }
+    }
+  }
+  touchState.id=null; touchState.wasDrag=false; touchState.el=null;
+});
+
+/* ── DB load ── */
+async function loadWeekEvents() {
+  const all=await dbGetAll();
+  const dates=weekDates(currentSunday);
+  weekEventsCache=all.filter(ev=>dates.includes(ev.date));
+}
+
+/* ── Sheet ── */
+function openSheet(ev, date=null, hour=null) {
+  document.getElementById('idField').value    = ev?.id||'';
+  document.getElementById('titleField').value = ev?.t||'';
+  document.getElementById('notesField').value = ev?.n||'';
+  document.getElementById('dateField').value  = ev?.date||date||todayISO();
+  document.getElementById('startField').value = `${String(ev?.s??hour??8).padStart(2,'0')}:00`;
+  document.getElementById('endField').value   = `${String(ev?.e??(hour??8)+1).padStart(2,'0')}:00`;
+  selectedColor = ev?.c||'#9ebad8';
+  document.querySelectorAll('.color-swatch').forEach(s=>s.classList.toggle('active',s.dataset.color===selectedColor));
+  document.getElementById('deleteBtn').style.display = ev?'block':'none';
+  document.getElementById('sheetTitle').textContent  = ev?'Editar evento':'Novo evento';
+  document.getElementById('sheetBack').classList.add('open');
+  setTimeout(()=>document.getElementById('titleField').focus(),300);
+}
+function closeSheet() { document.getElementById('sheetBack').classList.remove('open'); }
+
+/* ── Interactions ── */
+document.querySelectorAll('.color-swatch').forEach(s=>s.addEventListener('click',()=>{
+  selectedColor=s.dataset.color;
+  document.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('active'));
+  s.classList.add('active');
+}));
+
+document.getElementById('newBtn').onclick = ()=>openSheet(null);
+document.getElementById('cancelBtn').onclick = closeSheet;
+document.getElementById('sheetBack').addEventListener('click',e=>{ if(e.target===document.getElementById('sheetBack')) closeSheet(); });
+
+document.getElementById('deleteBtn').onclick = async()=>{
+  await dbDel(document.getElementById('idField').value);
+  await loadWeekEvents(); closeSheet(); renderEvents();
+};
+
+document.getElementById('saveBtn').onclick = async()=>{
+  const title=document.getElementById('titleField').value.trim();
+  if(!title){ document.getElementById('titleField').focus(); return; }
+  const id=document.getElementById('idField').value||'ev_'+Date.now();
+  const date=document.getElementById('dateField').value;
+  const s=Number(document.getElementById('startField').value.slice(0,2));
+  const e=Number(document.getElementById('endField').value.slice(0,2));
+  await dbPut({id,date,s,e,t:title,c:selectedColor,n:document.getElementById('notesField').value});
+  await loadWeekEvents(); closeSheet(); renderEvents();
+};
+
+document.getElementById('prevBtn').onclick = async()=>{ currentSunday=addDays(currentSunday,-7); renderDayStrip(); renderGrid(); await loadWeekEvents(); renderEvents(); };
+document.getElementById('nextBtn').onclick = async()=>{ currentSunday=addDays(currentSunday,7);  renderDayStrip(); renderGrid(); await loadWeekEvents(); renderEvents(); };
+document.getElementById('todayBtn').onclick= async()=>{ currentSunday=weekSundayOf(todayISO());  renderDayStrip(); renderGrid(); await loadWeekEvents(); renderEvents(); };
+
+window.addEventListener('resize', renderEvents);
+
+/* ── Boot ── */
+(async()=>{
+  await openDB();
+  await seedIfEmpty();
+  currentSunday = weekSundayOf(todayISO()); // ← always open on THIS week
+  await loadWeekEvents();
+  renderDayStrip();
+  renderGrid();
+  renderEvents();
+  document.getElementById('loading').style.display='none';
+  document.getElementById('appRoot').style.display='flex';
+})();
+</script>
+</body>
+</html>
